@@ -1,0 +1,9 @@
+[Unit]
+Description=Update PJ-Poker DuckDNS address
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/opt/pj-poker/duckdns-update.sh
+User=root
+NoNewPrivileges=true
+PrivateTmp=true

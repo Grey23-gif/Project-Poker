@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-ssr/
+build/
+.npm-cache/
+coverage/
+*.tsbuildinfo
+*.log
+*.local
+.env
+.env.*
+!.env.example
+.clasp*.json
+.clasprc*.json
+.idea/
+.vscode/
+.DS_Store

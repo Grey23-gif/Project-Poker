@@ -1,0 +1,58 @@
+spring:
+  application:
+    name: pj-poker
+  profiles:
+    default: prod
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: 10000
+      connection-init-sql: SET TIME ZONE 'UTC'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    url: ${MIGRATION_DB_URL:${spring.datasource.url}}
+    user: ${MIGRATION_DB_USER:${spring.datasource.username}}
+    password: ${MIGRATION_DB_PASSWORD:${spring.datasource.password}}
+    clean-disabled: true
+    validate-on-migrate: true
+  jackson:
+    use-jackson2-defaults: true
+    time-zone: UTC
+    deserialization.fail-on-unknown-properties: true
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+server:
+  forward-headers-strategy: none
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.show-details: never
+springdoc:
+  api-docs.enabled: false
+  swagger-ui.enabled: false
+logging:
+  level:
+    org.springframework.web: INFO
+    org.springframework.jdbc.core: INFO
+    org.hibernate.orm.jdbc.bind: "OFF"
+  pattern.level: "%5p [requestId=%X{requestId:-}]"
+app:
+  cors-origins: ${CORS_ORIGINS:}
+  proxy:
+    enabled: ${PROXY_AUTH_ENABLED:false}
+    secret: ${PROXY_SHARED_SECRET:}

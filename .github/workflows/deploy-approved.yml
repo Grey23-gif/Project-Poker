@@ -1,0 +1,52 @@
+﻿name: Approved VPS release
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type PUBLISH_APPROVED to publish tested images; never deploys by itself
+        required: true
+        default: VALIDATE_ONLY
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: inputs.confirmation == 'PUBLISH_APPROVED'
+    environment: production
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Backend verification
+        working-directory: Backend
+        run: bash mvnw -B clean verify
+      - name: Frontend verification
+        working-directory: Frontend
+        run: npm ci && npm run typecheck && npm run lint -- --deny-warnings && npm run test:unit && npm run build && node scripts/verify-production-headers.mjs
+      - name: Build and scan images
+        run: |
+          docker build -t pj-backend:release Backend
+          docker build -t pj-frontend:release Frontend
+          for image in pj-backend:release pj-frontend:release; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.2 image --timeout 20m --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image"
+          done
+      - name: Publish immutable commit tags to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for component in backend frontend; do
+            image="ghcr.io/$owner/pj-poker-$component:$GITHUB_SHA"
+            docker tag "pj-$component:release" "$image"
+            docker push "$image"
+          done
+          docker logout ghcr.io

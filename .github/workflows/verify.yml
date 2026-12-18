@@ -1,0 +1,47 @@
+name: Verify PJ-Poker
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: Backend/pom.xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - name: Maven and PostgreSQL regression
+        working-directory: Backend
+        run: bash ./mvnw -B clean verify
+      - name: Frontend quality gates
+        working-directory: Frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run typecheck:proxy
+          npm run lint -- --deny-warnings
+          npm run test:unit
+          node --experimental-strip-types --test scripts/proxy.test.mjs
+          npm run build
+          node scripts/verify-production-headers.mjs
+          npm audit --audit-level=high
+      - name: OSV dependency gate
+        env:
+          QA_MAVEN_REPO: /home/runner/.m2/repository
+        run: python3 Backend/scripts/audit-classpath.py --fail-on-high
+      - name: Build runtime image
+        run: docker build -t pj-poker:verify Backend
+      - name: Container vulnerability gate
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.2 image --timeout 20m --scanners vuln --severity HIGH,CRITICAL --exit-code 1 pj-poker:verify

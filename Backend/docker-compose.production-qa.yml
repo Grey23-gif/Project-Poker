@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: phase8qa
+      POSTGRES_USER: pokercafe
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set QA DB password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U pokercafe -d phase8qa"]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+  app:
+    image: pj-poker:phase8
+    cpus: 1
+    mem_limit: 1g
+    volumes:
+      - diagnostics:/tmp
+    environment: &application
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: 8080
+      DB_URL: jdbc:postgresql://db:5432/phase8qa
+      DB_USER: pokercafe
+      DB_PASSWORD: ${DB_PASSWORD:?Set QA DB password}
+      DB_POOL_SIZE: 5
+      DB_POOL_MIN_IDLE: 0
+      SPRING_DATASOURCE_HIKARI_REGISTER_MBEANS: "true"
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=15 -XX:+ExitOnOutOfMemoryError -XX:NativeMemoryTracking=summary -Xlog:gc*:file=/tmp/pj-gc.log:time,level,tags
+      JWT_SECRET: ${JWT_SECRET:?Set QA signing key}
+      COOKIE_SECURE: "true"
+      COOKIE_SAMESITE: Lax
+      CORS_ORIGINS: https://localhost:15200
+      PROXY_AUTH_ENABLED: "true"
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET:?Set QA proxy key}
+      BOOTSTRAP_ENABLED: "true"
+      BOOTSTRAP_USERNAME: phase8admin
+      BOOTSTRAP_PASSWORD: ${QA_PASSWORD:?Set QA bootstrap password}
+      BOOTSTRAP_EMAIL: qa@example.test
+    ports: ["127.0.0.1:18099:8080"]
+    depends_on:
+      db:
+        condition: service_healthy
+  app2:
+    image: pj-poker:phase8
+    cpus: 1
+    mem_limit: 1g
+    environment: *application
+    ports: ["127.0.0.1:18100:8080"]
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  pgdata: {}
+  diagnostics: {}
